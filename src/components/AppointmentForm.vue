@@ -31,12 +31,15 @@
 				</NcNoteCard>
 			</template>
 
-			<NcDateTimePickerNative
-				id="vitalog-starts-at"
-				v-model="startsAt"
-				type="datetime-local"
-				:label="t('vitalog', 'Date and time')"
-				required />
+			<div class="form__field">
+				<span class="form__label">{{ t('vitalog', 'Date and time') }}</span>
+				<NcDateTimePicker
+					v-model="startsAt"
+					type="datetime"
+					:ariaLabel="t('vitalog', 'Date and time')"
+					:clearable="false"
+					appendToBody />
+			</div>
 
 			<NcSelect
 				v-model="duration"
@@ -148,7 +151,7 @@
 import { t } from '@nextcloud/l10n'
 import { computed, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
+import NcDateTimePicker from '@nextcloud/vue/components/NcDateTimePicker'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
@@ -296,6 +299,16 @@ async function submit() {
 	flex-direction: column;
 	gap: 12px;
 	padding-block: 8px;
+
+	&__field {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	&__label {
+		font-weight: bold;
+	}
 
 	&__row {
 		display: flex;

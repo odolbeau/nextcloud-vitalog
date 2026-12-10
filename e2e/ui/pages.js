@@ -48,6 +48,27 @@ export function selected(page, label) {
 		.locator('.v-select', { has: page.getByRole('combobox', { name: label }) })
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/**
+ * Saisit une date et une heure (« 2030-03-15T09:30 », ou '' pour vider) dans le NcDateTimePicker du formulaire.
+ * Le champ suit la locale Nextcloud du compte (en_US dans les tests) : « Mar 15, 2030, 9:30 AM ».
+ * On valide par Tab : Entrée enverrait le formulaire.
+ */
+export async function fillDateTime(locator, iso) {
+	let text = ''
+	if (iso) {
+		const [, year, month, day, hours, minutes] = iso.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/)
+		const hour12 = Number(hours) % 12 || 12
+		text = `${MONTHS[Number(month) - 1]} ${Number(day)}, ${year}, ${hour12}:${minutes} ${Number(hours) < 12 ? 'AM' : 'PM'}`
+	}
+	await locator.fill(text)
+	await locator.press('Tab')
+	if (text) {
+		await expect(locator).toHaveValue(text)
+	}
+}
+
 /**
  * Remplit un champ et vérifie que la valeur est bien restée : dans de rares cas (~1 %) le champ se vide juste après la saisie
  * le temps d'un rendu, avant de se stabiliser ; on réessaie jusqu'à ce que la valeur tienne.
