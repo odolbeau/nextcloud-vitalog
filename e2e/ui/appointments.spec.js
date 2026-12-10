@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { client, inDays, nowSeconds, VITALOG_CALENDAR } from '../helpers.js'
-import { choose, dialog, fill, items, nav, openApp, period, selected, setLanguage, typeSpecialty } from './pages.js'
+import { choose, dialog, fill, fillDateTime, items, nav, openApp, period, selected, setLanguage, typeSpecialty } from './pages.js'
 
 let admin
 
@@ -25,7 +25,7 @@ test('first visit shows the empty state, then a full appointment can be created'
 	const form = dialog(page)
 	await expect(form.getByRole('heading', { name: 'New appointment' })).toBeVisible()
 
-	await fill(form.getByLabel('Date and time'), '2030-03-15T09:30')
+	await fillDateTime(form.getByLabel('Date and time'), '2030-03-15T09:30')
 	await choose(page, 'Duration', '45 min')
 
 	// praticien créé à la volée
@@ -74,7 +74,7 @@ test('the form cannot be saved without a date', async ({ page }) => {
 	await page.getByRole('button', { name: 'New appointment' }).first().click()
 	const form = dialog(page)
 
-	await fill(form.getByLabel('Date and time'), '')
+	await fillDateTime(form.getByLabel('Date and time'), '')
 
 	await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled()
 })
@@ -571,7 +571,7 @@ test('an appointment created at a past date shows up in Past', async ({ page }) 
 	await period(page, 'Upcoming')
 	await page.getByRole('button', { name: 'New appointment' }).first().click()
 	const form = dialog(page)
-	await fill(form.getByLabel('Date and time'), '2020-03-15T09:30')
+	await fillDateTime(form.getByLabel('Date and time'), '2020-03-15T09:30')
 	await fill(form.getByLabel('Reason'), 'Vaccin')
 	await form.getByRole('button', { name: 'Save' }).click()
 	await expect(dialog(page)).toHaveCount(0)
