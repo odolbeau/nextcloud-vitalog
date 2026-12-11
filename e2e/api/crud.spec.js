@@ -175,16 +175,33 @@ test.describe('appointments', () => {
 			location: '12 Rue des Lilas, 75011 Paris',
 			existingId: null,
 		})
-		expect(draft.notes).toContain('Fond de cour.')
+		// le lien et les informations pratiques sont sortis des notes
+		expect(draft).toMatchObject({
+			manageUrl: 'https://www.doctolib.fr/guest_access/example',
+			practicalInfo: 'Au Rez-de-chaussée\nSans ascenseur\nFond de cour.',
+			notes: null,
+		})
 		// rien n'est enregistré
 		expect(await admin.list('appointments')).toHaveLength(1)
 
 		const { calendarUid, startsAt, duration } = draft
-		const created = await admin.create('appointments', { startsAt, duration, calendarUid })
+		const created = await admin.create('appointments', { startsAt, duration, calendarUid, manageUrl: draft.manageUrl })
+		expect(created.manageUrl).toBe('https://www.doctolib.fr/guest_access/example')
 		expect(await admin.data(await admin.post('appointments/from-ics', { ics }))).toMatchObject({ existingId: created.id })
 		expect((await admin.post('appointments', { startsAt, calendarUid })).status()).toBe(400)
 		// l'événement est propre à chaque utilisateur
 		expect(await bob.data(await bob.post('appointments/from-ics', { ics }))).toMatchObject({ existingId: null, practitionerId: null })
+	})
+
+	test('the link to cancel or reschedule must be a web address', async () => {
+		const startsAt = inDays(3)
+		expect((await admin.post('appointments', { startsAt, manageUrl: 'javascript:alert(1)' })).status()).toBe(400)
+		expect((await admin.post('appointments', { startsAt, manageUrl: 'https://example.org/' + 'a'.repeat(2048) })).status()).toBe(400)
+		const created = await admin.create('appointments', { startsAt, manageUrl: ' https://example.org/rdv ' })
+		expect(created.manageUrl).toBe('https://example.org/rdv')
+		// la mise à jour remplace tout : sans lien, il disparaît
+		const updated = await admin.data(await admin.put(`appointments/${created.id}`, { startsAt }))
+		expect(updated.manageUrl).toBeNull()
 	})
 
 	test('a file without an appointment is refused', async () => {

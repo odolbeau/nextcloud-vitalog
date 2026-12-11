@@ -228,6 +228,12 @@
 					</span>
 				</template>
 			</dd>
+			<template v-if="bookingUrl">
+				<dt>{{ t('vitalog', 'Booking') }}</dt>
+				<dd>
+					<a :href="bookingUrl" target="_blank" rel="noopener noreferrer">{{ t('vitalog', 'Cancel or reschedule') }}</a>
+				</dd>
+			</template>
 			<dt>{{ t('vitalog', 'Notes') }}</dt>
 			<dd v-if="editing === 'notes'" class="details__notes-editor">
 				<NcTextArea
@@ -446,6 +452,8 @@ const labelSelection = computed({
 const practitionerOptions = computed(() => store.practitionersByRecency.map((p) => ({ id: p.id, label: p.specialty ? `${p.name} (${p.specialty})` : p.name })))
 const placeOptions = computed(() => store.places.map((p) => ({ id: p.id, label: p.name })))
 const title = computed(() => props.appointment.reason || t('vitalog', 'Medical appointment'))
+// le lien de la plateforme ne sert que tant que le rendez-vous n'a pas eu lieu ; seules les adresses web sont des liens
+const bookingUrl = computed(() => /^https?:\/\//i.test(props.appointment.manageUrl ?? '') && !store.isPast(props.appointment) ? props.appointment.manageUrl : null)
 const mapUrl = computed(() => 'https://www.openstreetmap.org/search?query=' + encodeURIComponent(place.value?.address ?? ''))
 
 const priceInvalid = computed(() => Number.isNaN(parsePrice(priceDraft.value)))

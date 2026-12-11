@@ -145,7 +145,19 @@ class CalendarImportServiceTest extends TestCase {
 			'placeId' => null,
 			'location' => '12 Rue des Lilas, 75011 Paris',
 			'existingId' => null,
+			'manageUrl' => null,
+			'practicalInfo' => null,
 		], $this->service([])->draftFromIcs('alice', $ics));
+	}
+
+	public function testADraftSplitsTheBookingDescription(): void {
+		$ics = $this->ics(self::NOW, 'DESCRIPTION:Informations pratiques :\\n* Code : 58B64\\n\\nPour annuler cliquez ici :\\nhttps://www.doctolib.fr/guest_access/abc\\n\\nVia Doctolib');
+
+		$draft = $this->service([])->draftFromIcs('alice', $ics);
+
+		self::assertSame('https://www.doctolib.fr/guest_access/abc', $draft['manageUrl']);
+		self::assertSame('Code : 58B64', $draft['practicalInfo']);
+		self::assertNull($draft['notes']);
 	}
 
 	public function testADraftPointsToTheAppointmentAlreadyImportedFromTheSameEvent(): void {

@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+- An .ics file can be dropped anywhere on the page: it opens the new appointment form, filled from the file.
+- The link to cancel or reschedule an appointment on the booking platform is kept as a link of the appointment ("Cancel or reschedule" in its details, until it has taken place) instead of being buried in the notes.
+- The practical information of a Doctolib event (floor, lift, access code…) is offered for the notes of the place, with only the lines the place does not know yet; without a place, or if unchecked, it goes to the notes of the appointment.
+- An .ics file whose event is already in Vitalog but with another date or duration offers to move the existing appointment.
+
 ## 0.3.0 - 2026-11-20
 
 ### Added

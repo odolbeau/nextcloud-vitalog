@@ -1,5 +1,13 @@
 <template>
 	<NcContent appName="vitalog">
+		<div
+			v-if="dragging"
+			class="drop"
+			aria-hidden="true"
+			data-test="ics-drop">
+			<CalendarImport :size="48" />
+			<p>{{ t('vitalog', 'Drop the .ics file to create an appointment') }}</p>
+		</div>
 		<NcAppNavigation :aria-label="t('vitalog', 'Vitalog navigation')">
 			<template #search>
 				<span />
@@ -99,6 +107,7 @@
 		<AppointmentForm
 			v-if="formOpen"
 			:appointment="editing"
+			:icsFile="droppedFile"
 			@saved="onSaved"
 			@close="formOpen = false" />
 		<CalendarSettingsDialog v-if="settingsOpen" @close="settingsOpen = false" />
@@ -106,8 +115,9 @@
 </template>
 
 <script setup>
+import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
-import { onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
 import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
@@ -119,6 +129,7 @@ import NcCounterBubble from '@nextcloud/vue/components/NcCounterBubble'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
 import CalendarHeart from 'vue-material-design-icons/CalendarHeart.vue'
+import CalendarImport from 'vue-material-design-icons/CalendarImport.vue'
 import CalendarMonth from 'vue-material-design-icons/CalendarMonth.vue'
 import MapMarker from 'vue-material-design-icons/MapMarker.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
@@ -137,6 +148,8 @@ const store = useDataStore()
 const formOpen = ref(false)
 const editing = ref(null)
 const settingsOpen = ref(false)
+const droppedFile = ref(null)
+const dragging = ref(false)
 
 // un élément supprimé (ou un lien périmé) ne doit pas laisser un filtre ou une sélection fantôme
 watch(() => [store.loaded, nav.label, nav.practitioner, nav.appointment, store.labels, store.practitioners, store.appointments], () => {
@@ -156,6 +169,55 @@ watch(() => [store.loaded, nav.label, nav.practitioner, nav.appointment, store.l
 
 function openForm(appointment = null) {
 	editing.value = appointment
+	droppedFile.value = null
+	formOpen.value = true
+}
+
+// Un fichier .ics déposé n'importe où dans l'application ouvre le formulaire de nouveau rendez-vous, rempli depuis le fichier
+// (ou remplit celui qui est déjà ouvert). Les autres fichiers sont ignorés, sans que le navigateur ne les ouvre.
+const hasFiles = (event) => Array.from(event.dataTransfer?.types ?? []).includes('Files')
+const isIcs = (file) => /\.ics$/i.test(file.name) || file.type === 'text/calendar'
+let dragDepth = 0
+
+function onDragEnter(event) {
+	if (hasFiles(event)) {
+		event.preventDefault()
+		dragDepth++
+		dragging.value = true
+	}
+}
+
+function onDragOver(event) {
+	if (hasFiles(event)) {
+		event.preventDefault()
+	}
+}
+
+function onDragLeave(event) {
+	if (hasFiles(event) && --dragDepth <= 0) {
+		dragDepth = 0
+		dragging.value = false
+	}
+}
+
+function onDrop(event) {
+	if (!hasFiles(event)) {
+		return
+	}
+	event.preventDefault()
+	dragDepth = 0
+	dragging.value = false
+	const file = Array.from(event.dataTransfer.files).find(isIcs)
+	if (!file) {
+		showError(t('vitalog', 'Drop an .ics file to create an appointment.'))
+		return
+	}
+	// un rendez-vous en cours de modification n'est pas remplacé
+	if (formOpen.value && editing.value) {
+		return
+	}
+	editing.value = null
+	droppedFile.value = file
 	formOpen.value = true
 }
 
@@ -175,11 +237,37 @@ function onSaved(appointment) {
 	go({ view: 'appointments', when, appointment: appointment.id })
 }
 
-onMounted(() => store.load())
+onMounted(() => {
+	store.load()
+	for (const [name, handler] of Object.entries({ dragenter: onDragEnter, dragover: onDragOver, dragleave: onDragLeave, drop: onDrop })) {
+		window.addEventListener(name, handler)
+	}
+})
+onBeforeUnmount(() => {
+	for (const [name, handler] of Object.entries({ dragenter: onDragEnter, dragover: onDragOver, dragleave: onDragLeave, drop: onDrop })) {
+		window.removeEventListener(name, handler)
+	}
+})
 </script>
 
 <style scoped lang="scss">
 .footer {
 	padding: 4px;
+}
+
+.drop {
+	position: fixed;
+	inset: 0;
+	z-index: 10000;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	background: color-mix(in srgb, var(--color-main-background) 85%, transparent);
+	border: 3px dashed var(--color-primary-element);
+	color: var(--color-main-text);
+	font-size: 1.2em;
+	pointer-events: none;
 }
 </style>

@@ -41,10 +41,10 @@ class AppointmentService {
 	/**
 	 * @param ?string $calendarUid UID de l'événement d'origine (fichier .ics importé) : un même événement n'est importé qu'une fois
 	 */
-	public function create(string $userId, int $startsAt, int $duration, ?int $practitionerId, ?int $placeId, ?string $reason, ?string $notes, array $labelIds = [], ?int $price = null, ?string $calendarUid = null): Appointment {
+	public function create(string $userId, int $startsAt, int $duration, ?int $practitionerId, ?int $placeId, ?string $reason, ?string $notes, array $labelIds = [], ?int $price = null, ?string $calendarUid = null, ?string $manageUrl = null): Appointment {
 		$appointment = new Appointment();
 		$appointment->setUserId($userId);
-		$this->fill($appointment, $userId, $startsAt, $duration, $practitionerId, $placeId, $reason, $notes, $price);
+		$this->fill($appointment, $userId, $startsAt, $duration, $practitionerId, $placeId, $reason, $notes, $price, $manageUrl);
 		$calendarUid = Validator::optionalText($calendarUid, Validator::NAME_MAX, 'calendarUid');
 		if ($calendarUid !== null && $this->mapper->findByCalendarUid($calendarUid, $userId) !== null) {
 			throw new InvalidArgumentException('Already imported');
@@ -57,9 +57,9 @@ class AppointmentService {
 		return $appointment;
 	}
 
-	public function update(int $id, string $userId, int $startsAt, int $duration, ?int $practitionerId, ?int $placeId, ?string $reason, ?string $notes, array $labelIds = [], ?int $price = null): Appointment {
+	public function update(int $id, string $userId, int $startsAt, int $duration, ?int $practitionerId, ?int $placeId, ?string $reason, ?string $notes, array $labelIds = [], ?int $price = null, ?string $manageUrl = null): Appointment {
 		$appointment = $this->find($id, $userId);
-		$this->fill($appointment, $userId, $startsAt, $duration, $practitionerId, $placeId, $reason, $notes, $price);
+		$this->fill($appointment, $userId, $startsAt, $duration, $practitionerId, $placeId, $reason, $notes, $price, $manageUrl);
 		$labelIds = $this->validLabelIds($userId, $labelIds);
 		$appointment = $this->mapper->update($appointment);
 		$this->labelLinks->replace($id, $labelIds);
@@ -103,7 +103,7 @@ class AppointmentService {
 		return $labelIds;
 	}
 
-	private function fill(Appointment $appointment, string $userId, int $startsAt, int $duration, ?int $practitionerId, ?int $placeId, ?string $reason, ?string $notes, ?int $price = null): void {
+	private function fill(Appointment $appointment, string $userId, int $startsAt, int $duration, ?int $practitionerId, ?int $placeId, ?string $reason, ?string $notes, ?int $price = null, ?string $manageUrl = null): void {
 		if ($duration <= 0 || $duration > Validator::DURATION_MAX) {
 			throw new InvalidArgumentException('Invalid duration');
 		}
@@ -131,5 +131,6 @@ class AppointmentService {
 		$appointment->setReason(Validator::optionalText($reason, Validator::NAME_MAX, 'reason'));
 		$appointment->setPrice($price);
 		$appointment->setNotes(Validator::optionalText($notes, Validator::NOTES_MAX, 'notes'));
+		$appointment->setManageUrl(Validator::optionalUrl($manageUrl, 'manageUrl'));
 	}
 }
