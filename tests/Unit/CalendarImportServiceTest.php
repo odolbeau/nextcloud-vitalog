@@ -71,6 +71,15 @@ class CalendarImportServiceTest extends TestCase {
 		self::assertSame('personal', $appointment->getCalendarUri());
 	}
 
+	public function testSplitsTheBookingDescriptionOfAnImportedEvent(): void {
+		$this->service([$this->ics(self::NOW, 'DESCRIPTION:Informations pratiques :\\n* Code : 58B64\\n\\nPour annuler cliquez ici :\\nhttps://www.doctolib.fr/guest_access/abc\\n\\nVia Doctolib')])->importExisting('alice', 'personal');
+
+		[$appointment] = $this->created;
+		self::assertSame('https://www.doctolib.fr/guest_access/abc', $appointment->getManageUrl());
+		// sans formulaire pour les relire, les informations pratiques restent dans les notes du rendez-vous
+		self::assertSame('Code : 58B64', $appointment->getNotes());
+	}
+
 	public function testLinksPlaceByNameOrFirstSegment(): void {
 		$place = new Place();
 		$place->setId(9);

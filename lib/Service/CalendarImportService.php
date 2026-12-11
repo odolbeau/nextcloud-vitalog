@@ -78,7 +78,7 @@ class CalendarImportService {
 			'placeId' => $match['placeId'],
 			'location' => $match['placeId'] === null ? $event['location'] : null,
 			'existingId' => $this->appointments->findByCalendarUid($event['uid'], $userId)?->getId(),
-			'manageUrl' => ($description['manageUrl'] ?? '') !== '' && mb_strlen($description['manageUrl']) <= Validator::URL_MAX ? $description['manageUrl'] : null,
+			'manageUrl' => $this->validUrl($description['manageUrl']),
 			'practicalInfo' => $this->truncate($description['practicalInfo'], Validator::NOTES_MAX),
 		];
 	}
@@ -95,13 +95,22 @@ class CalendarImportService {
 		$appointment->setDuration($event['duration']);
 		$match = $this->matcher->match($userId, $event['summary'], $event['location']);
 		$appointment->setReason($this->truncate($match['reason'], Validator::NAME_MAX));
-		$appointment->setNotes($this->truncate($event['description'], Validator::NOTES_MAX));
+		// pas de formulaire où relire le lieu : les informations pratiques restent dans les notes du rendez-vous
+		$description = BookingDescription::split($event['description']);
+		$notes = implode("\n\n", array_filter([$description['notes'], $description['practicalInfo']]));
+		$appointment->setNotes($this->truncate($notes === '' ? null : $notes, Validator::NOTES_MAX));
+		$appointment->setManageUrl($this->validUrl($description['manageUrl']));
 		$appointment->setPractitionerId($match['practitionerId']);
 		$appointment->setPlaceId($match['placeId']);
 		$appointment->setCalendarUid($event['uid']);
 		$appointment->setCalendarUri($calendarUri);
 
 		return $this->appointments->insert($appointment);
+	}
+
+	/** Un lien trop long pour la base est abandonné plutôt que tronqué (il ne mènerait nulle part). */
+	private function validUrl(?string $url): ?string {
+		return $url !== null && mb_strlen($url) <= Validator::URL_MAX ? $url : null;
 	}
 
 	private function truncate(?string $text, int $max): ?string {
