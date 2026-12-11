@@ -17,7 +17,10 @@ class IcsBuilder {
 	/** Suffixe des UID générés par Vitalog : permet d'ignorer ses propres événements à l'import. */
 	public const UID_SUFFIX = '@vitalog';
 
-	/** @param list<string> $categories libellés du rendez-vous (CATEGORIES) */
+	/**
+	 * @param list<string> $categories libellés du rendez-vous (CATEGORIES)
+	 * @param ?string $url lien web du rendez-vous (URL), par exemple celui pour l'annuler ou le déplacer
+	 */
 	public function build(
 		string $uid,
 		int $startsAt,
@@ -28,6 +31,7 @@ class IcsBuilder {
 		?int $now = null,
 		array $categories = [],
 		string $timezone = 'UTC',
+		?string $url = null,
 	): string {
 		$utc = new DateTimeZone('UTC');
 		$format = static fn (int $ts): string => (new DateTimeImmutable('@' . $ts))->setTimezone($utc)->format('Ymd\THis\Z');
@@ -59,6 +63,10 @@ class IcsBuilder {
 		}
 		if ($description !== null && $description !== '') {
 			$lines[] = 'DESCRIPTION:' . $this->escape($description);
+		}
+		if ($url !== null && $url !== '') {
+			// une valeur de type URI : pas d'échappement du texte
+			$lines[] = 'URL:' . $url;
 		}
 		if ($categories !== []) {
 			$lines[] = 'CATEGORIES:' . implode(',', array_map($this->escape(...), $categories));

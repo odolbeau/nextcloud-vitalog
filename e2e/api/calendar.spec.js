@@ -89,6 +89,7 @@ test('each appointment is an event, kept up to date with the appointment and its
 		placeId: place.id,
 		reason: 'Détartrage; contrôle',
 		notes: 'Prévoir la carte vitale',
+		manageUrl: 'https://www.doctolib.fr/guest_access/abc?anonymous_origin=ics_attachment',
 		labelIds: [label.id],
 	})
 
@@ -97,6 +98,8 @@ test('each appointment is an event, kept up to date with the appointment and its
 	expect(event).toContain('SUMMARY:Dr Martin – Détartrage\\; contrôle')
 	expect(event).toContain('LOCATION:Cabinet\\, 1 rue de la Paix\\, Paris')
 	expect(event).toContain('DESCRIPTION:Prévoir la carte vitale')
+	// l'export de Nextcloud écrit la propriété avec son type : URL;VALUE=URI:…
+	expect(event).toMatch(/\nURL(;VALUE=URI)?:https:\/\/www\.doctolib\.fr\/guest_access\/abc\?anonymous_origin=ics_attachment/)
 	expect(event).toContain('CATEGORIES:Dents')
 	expect(event).toContain('TRIGGER:-P1D')
 	expect(event).toContain(`DTSTART:${utc(startsAt)}`)

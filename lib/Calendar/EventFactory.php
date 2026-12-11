@@ -96,6 +96,7 @@ class EventFactory {
 				0,
 				$categories,
 				$timezone,
+				$appointment->getManageUrl(),
 			);
 		}
 

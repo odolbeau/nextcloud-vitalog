@@ -49,6 +49,14 @@ class IcsBuilderTest extends TestCase {
 		self::assertStringContainsString('SUMMARY:' . str_repeat('é', 100) . "\r\n", $unfolded);
 	}
 
+	public function testWritesTheUrlAsIs(): void {
+		$url = 'https://www.doctolib.fr/guest_access/E7AqrPRZ?anonymous_origin=ics_attachment&a=b,c;d';
+		$ics = $this->builder->build('u', 0, 30, 'Dr Martin', null, null, 0, [], 'UTC', $url);
+
+		self::assertStringContainsString("\r\nURL:" . $url . "\r\n", str_replace("\r\n ", '', $ics));
+		self::assertStringNotContainsString('URL:', $this->builder->build('u', 0, 30, 'Dr Martin', null, null));
+	}
+
 	public function testCategoriesAreEscaped(): void {
 		$ics = $this->builder->build('abc@vitalog', 1_800_000_000, 45, 'Dr Martin', null, null, 1_700_000_000, ['cheville', 'a,b']);
 
