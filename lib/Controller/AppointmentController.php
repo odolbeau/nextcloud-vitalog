@@ -43,9 +43,9 @@ class AppointmentController extends OCSController {
 	}
 
 	#[NoAdminRequired]
-	public function create(int $startsAt, int $duration = 30, ?int $practitionerId = null, ?int $placeId = null, ?string $reason = null, ?string $notes = null, array $labelIds = [], ?int $price = null, ?string $calendarUid = null): DataResponse {
+	public function create(int $startsAt, int $duration = 30, ?int $practitionerId = null, ?int $placeId = null, ?string $reason = null, ?string $notes = null, array $labelIds = [], ?int $price = null, ?string $calendarUid = null, ?string $manageUrl = null): DataResponse {
 		return $this->handle(
-			fn () => $this->service->create($this->userId, $startsAt, $duration, $practitionerId, $placeId, $reason, $notes, $labelIds, $price, $calendarUid),
+			fn () => $this->service->create($this->userId, $startsAt, $duration, $practitionerId, $placeId, $reason, $notes, $labelIds, $price, $calendarUid, $manageUrl),
 			Http::STATUS_CREATED,
 		);
 	}
@@ -68,8 +68,8 @@ class AppointmentController extends OCSController {
 	}
 
 	#[NoAdminRequired]
-	public function update(int $id, int $startsAt, int $duration = 30, ?int $practitionerId = null, ?int $placeId = null, ?string $reason = null, ?string $notes = null, array $labelIds = [], ?int $price = null): DataResponse {
-		return $this->handle(fn () => $this->service->update($id, $this->userId, $startsAt, $duration, $practitionerId, $placeId, $reason, $notes, $labelIds, $price));
+	public function update(int $id, int $startsAt, int $duration = 30, ?int $practitionerId = null, ?int $placeId = null, ?string $reason = null, ?string $notes = null, array $labelIds = [], ?int $price = null, ?string $manageUrl = null): DataResponse {
+		return $this->handle(fn () => $this->service->update($id, $this->userId, $startsAt, $duration, $practitionerId, $placeId, $reason, $notes, $labelIds, $price, $manageUrl));
 	}
 
 	#[NoAdminRequired]

@@ -13,6 +13,7 @@ final class Validator {
 	public const NAME_MAX = 255;
 	public const PHONE_MAX = 64;
 	public const NOTES_MAX = 10000;
+	public const URL_MAX = 2048;
 	public const DURATION_MAX = 24 * 60;
 	/** Prix en centimes (1 000 000,00). */
 	public const PRICE_MAX = 100_000_000;
@@ -35,6 +36,16 @@ final class Validator {
 		$value = trim($value);
 
 		return $value === '' ? null : self::bounded($value, $max, $field);
+	}
+
+	/** Lien http(s) facultatif : null s'il est vide, refusé s'il n'est pas une adresse web. */
+	public static function optionalUrl(?string $value, string $field): ?string {
+		$value = self::optionalText($value, self::URL_MAX, $field);
+		if ($value !== null && preg_match('~^https?://[^\s<>"]+$~i', $value) !== 1) {
+			throw new InvalidArgumentException($field . ' must be a web address');
+		}
+
+		return $value;
 	}
 
 	private static function bounded(string $value, int $max, string $field): string {

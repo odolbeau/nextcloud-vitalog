@@ -24,6 +24,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setNotes(?string $notes)
  * @method int|null getPrice()
  * @method void setPrice(?int $price)
+ * @method string|null getManageUrl()
+ * @method void setManageUrl(?string $manageUrl)
  * Import ponctuel : UID et calendrier de l'événement d'origine (pour ne pas l'importer deux fois).
  *
  * @method string|null getCalendarUid()
@@ -40,6 +42,7 @@ class Appointment extends Entity implements JsonSerializable {
 	protected ?string $reason = null;
 	protected ?string $notes = null;
 	protected ?int $price = null;
+	protected ?string $manageUrl = null;
 	protected ?string $calendarUid = null;
 	protected ?string $calendarUri = null;
 
@@ -61,6 +64,7 @@ class Appointment extends Entity implements JsonSerializable {
 			'reason' => $this->reason,
 			'notes' => $this->notes,
 			'price' => $this->price,
+			'manageUrl' => $this->manageUrl,
 		];
 	}
 }

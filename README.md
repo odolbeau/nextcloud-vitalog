@@ -15,7 +15,10 @@ A [Nextcloud](https://nextcloud.com) app to keep track of your medical appointme
   finds "Léa Fontaine-Morel"). When the title only names the practitioner, the reason is the one of the last appointment with them;
   the place is found by name or address, else the practitioner's usual place, else the address can become a new place in one
   click. Nothing is saved before "Save", and the same event cannot be imported twice. The calendar import recognises practitioners
-  the same way.
+  the same way. The file can simply be dropped anywhere on the page. A Doctolib description is split: the link to cancel or
+  reschedule becomes a link of the appointment, and the practical information (floor, lift, access code…) is added to the notes of
+  the place, the lines it does not know yet (or to the notes of the appointment without a place). The same event with a new date
+  offers to move the existing appointment.
 - **Icons**: each appointment shows an icon (tooth, heart, eye…) in the list and in its details. It comes from the practitioner's
   specialty ("Dentiste", "Cardiologist"…, recognised in French and English), or from the reason or the place for an appointment
   without a recognised specialty ("Prise de sang", "Laboratoire…"). Another icon can be picked in the practitioner form.

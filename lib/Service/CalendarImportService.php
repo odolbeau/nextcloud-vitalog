@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\Vitalog\Service;
 
 use InvalidArgumentException;
+use OCA\Vitalog\Calendar\BookingDescription;
 use OCA\Vitalog\Calendar\CalendarGateway;
 use OCA\Vitalog\Calendar\EventParser;
 use OCA\Vitalog\Db\Appointment;
@@ -18,7 +19,7 @@ use Throwable;
  * gardés sur le rendez-vous, pour ne pas l'importer deux fois. Prépare aussi un rendez-vous à partir d'un fichier .ics
  * (pièce jointe d'une plateforme de rendez-vous), que l'utilisateur relit avant de l'enregistrer.
  *
- * @psalm-type Draft = array{calendarUid: string, startsAt: int, duration: int, reason: ?string, notes: ?string, practitionerId: ?int, placeId: ?int, location: ?string, existingId: ?int}
+ * @psalm-type Draft = array{calendarUid: string, startsAt: int, duration: int, reason: ?string, notes: ?string, practitionerId: ?int, placeId: ?int, location: ?string, existingId: ?int, manageUrl: ?string, practicalInfo: ?string}
  */
 class CalendarImportService {
 	public function __construct(
@@ -65,17 +66,20 @@ class CalendarImportService {
 			throw new InvalidArgumentException('No appointment in this file');
 		}
 		$match = $this->matcher->match($userId, $event['summary'], $event['location']);
+		$description = BookingDescription::split($event['description']);
 
 		return [
 			'calendarUid' => $event['uid'],
 			'startsAt' => max(0, $event['startsAt']),
 			'duration' => $event['duration'],
 			'reason' => $this->truncate($match['reason'], Validator::NAME_MAX),
-			'notes' => $this->truncate($event['description'], Validator::NOTES_MAX),
+			'notes' => $this->truncate($description['notes'], Validator::NOTES_MAX),
 			'practitionerId' => $match['practitionerId'],
 			'placeId' => $match['placeId'],
 			'location' => $match['placeId'] === null ? $event['location'] : null,
 			'existingId' => $this->appointments->findByCalendarUid($event['uid'], $userId)?->getId(),
+			'manageUrl' => ($description['manageUrl'] ?? '') !== '' && mb_strlen($description['manageUrl']) <= Validator::URL_MAX ? $description['manageUrl'] : null,
+			'practicalInfo' => $this->truncate($description['practicalInfo'], Validator::NOTES_MAX),
 		];
 	}
 

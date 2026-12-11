@@ -21,10 +21,24 @@
 					{{ t('vitalog', 'Fill from an .ics file') }}
 				</NcButton>
 				<NcNoteCard v-if="existing" type="warning">
-					<p>{{ t('vitalog', 'This event is already in Vitalog.') }}</p>
-					<NcButton variant="secondary" @click="openExisting">
-						{{ t('vitalog', 'Open the appointment') }}
-					</NcButton>
+					<p v-if="moved">
+						{{ t('vitalog', 'This event is already in Vitalog, on {date}. The file gives a new date.', { date: formatDateTime(existing.startsAt) }) }}
+					</p>
+					<p v-else>
+						{{ t('vitalog', 'This event is already in Vitalog.') }}
+					</p>
+					<div class="form__actions">
+						<NcButton
+							v-if="moved"
+							variant="primary"
+							:disabled="saving"
+							@click="moveExisting">
+							{{ t('vitalog', 'Move it to {date}', { date: formatDateTime(draftTimes.startsAt) }) }}
+						</NcButton>
+						<NcButton variant="secondary" @click="openExisting">
+							{{ t('vitalog', 'Open the appointment') }}
+						</NcButton>
+					</div>
 				</NcNoteCard>
 				<NcNoteCard v-else-if="filledFrom" type="info">
 					{{ t('vitalog', 'Filled from {file}: check the details before saving.', { file: filledFrom }) }}
@@ -98,6 +112,18 @@
 				</NcButton>
 			</div>
 
+			<div v-if="pendingInfo.length > 0" class="form__info">
+				<NcCheckboxRadioSwitch v-model="infoToPlace" :disabled="place === null">
+					{{ t('vitalog', 'Save the practical information in the place\'s notes') }}
+				</NcCheckboxRadioSwitch>
+				<div class="form__info-text">
+					{{ pendingInfo.join('\n') }}
+				</div>
+				<span v-if="place === null || !infoToPlace" class="form__hint-text">
+					{{ t('vitalog', 'It will be added to the notes of the appointment.') }}
+				</span>
+			</div>
+
 			<NcSelect
 				v-model="labels"
 				:filterBy="filterByText"
@@ -151,6 +177,7 @@
 import { t } from '@nextcloud/l10n'
 import { computed, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDateTimePicker from '@nextcloud/vue/components/NcDateTimePicker'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
@@ -161,13 +188,15 @@ import CalendarImport from 'vue-material-design-icons/CalendarImport.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import PlaceForm from './PlaceForm.vue'
 import PractitionerForm from './PractitionerForm.vue'
-import { nextHalfHour, parsePrice, priceToInput, toDate, toTimestamp } from '../format.js'
+import { formatDateTime, nextHalfHour, parsePrice, priceToInput, toDate, toTimestamp } from '../format.js'
 import { useDialogHistory } from '../navigation.js'
 import { filterByText } from '../search.js'
 import { useDataStore } from '../stores/data.js'
 
 const props = defineProps({
 	appointment: { type: Object, default: null },
+	// fichier .ics déposé sur la page : il remplit le formulaire dès son ouverture
+	icsFile: { type: File, default: null },
 })
 const emit = defineEmits(['close', 'saved'])
 
@@ -221,13 +250,32 @@ const calendarUid = ref(null)
 const filledFrom = ref(null)
 const existing = ref(null)
 const location = ref(null)
+const manageUrl = ref(props.appointment?.manageUrl ?? null)
+// date et durée du fichier, pour proposer de déplacer le rendez-vous déjà importé depuis le même événement
+const draftTimes = ref(null)
+// informations pratiques du lieu (étage, code d'accès…) : elles vont dans les notes du lieu, sinon dans celles du rendez-vous
+const practicalInfo = ref([])
+const infoToPlace = ref(true)
+
+const moved = computed(() => existing.value !== null && draftTimes.value !== null
+	&& (existing.value.startsAt !== draftTimes.value.startsAt || existing.value.duration !== draftTimes.value.duration))
+
+const sameLine = (line) => line.trim().toLowerCase()
+// les informations que le lieu choisi ne connaît pas encore ; toutes, sans lieu
+const pendingInfo = computed(() => {
+	const known = new Set((store.placeById(place.value?.id)?.notes ?? '').split('\n').map(sameLine))
+	return practicalInfo.value.filter((line) => !known.has(sameLine(line)))
+})
 
 async function readIcs(event) {
 	const file = event.target.files?.[0]
 	event.target.value = ''
-	if (!file) {
-		return
+	if (file) {
+		await fillFrom(file)
 	}
+}
+
+async function fillFrom(file) {
 	reading.value = true
 	const draft = await store.draftFromIcs(await file.text())
 	reading.value = false
@@ -235,6 +283,8 @@ async function readIcs(event) {
 		return
 	}
 	existing.value = draft.existingId ? store.appointments.find((a) => a.id === draft.existingId) ?? null : null
+	draftTimes.value = { startsAt: draft.startsAt, duration: draft.duration, manageUrl: draft.manageUrl }
+	filledFrom.value = file.name
 	if (existing.value) {
 		return
 	}
@@ -246,9 +296,28 @@ async function readIcs(event) {
 	placeFromPractitioner.value = place.value !== null && store.practitionerById(draft.practitionerId)?.placeId === draft.placeId
 	reason.value = draft.reason ?? ''
 	notes.value = draft.notes ?? ''
+	manageUrl.value = draft.manageUrl
+	practicalInfo.value = draft.practicalInfo ? draft.practicalInfo.split('\n') : []
+	infoToPlace.value = true
 	location.value = draft.location
 	calendarUid.value = draft.calendarUid
-	filledFrom.value = file.name
+}
+
+watch(() => props.icsFile, (file) => file && fillFrom(file), { immediate: true })
+
+/** Le fichier décrit un événement déjà importé, à une autre date : le rendez-vous existant prend la nouvelle date. */
+async function moveExisting() {
+	saving.value = true
+	const saved = await store.updateAppointment(existing.value, {
+		startsAt: draftTimes.value.startsAt,
+		duration: draftTimes.value.duration,
+		manageUrl: draftTimes.value.manageUrl ?? existing.value.manageUrl,
+	})
+	saving.value = false
+	if (saved) {
+		emit('saved', saved)
+		emit('close')
+	}
 }
 
 function openExisting() {
@@ -258,7 +327,11 @@ function openExisting() {
 
 /** Crée le lieu indiqué par le fichier : la première partie de l'adresse sert de nom. */
 async function createPlaceFromLocation() {
-	const saved = await store.savePlace({ name: location.value.split(',')[0].trim(), address: location.value, notes: null })
+	const saved = await store.savePlace({
+		name: location.value.split(',')[0].trim(),
+		address: location.value,
+		notes: practicalInfo.value.length > 0 ? practicalInfo.value.join('\n') : null,
+	})
 	if (saved) {
 		pickPlace(toOption(saved.id, saved.name))
 	}
@@ -274,14 +347,33 @@ async function submit() {
 		saving.value = false
 		return
 	}
+	// les informations pratiques rejoignent les notes du lieu, ou à défaut celles du rendez-vous
+	let appointmentNotes = notes.value.trim()
+	if (pendingInfo.value.length > 0) {
+		const target = store.placeById(place.value?.id)
+		if (target && infoToPlace.value) {
+			const updated = await store.savePlace({
+				name: target.name,
+				address: target.address,
+				notes: [target.notes, ...pendingInfo.value].filter(Boolean).join('\n'),
+			}, target.id)
+			if (!updated) {
+				saving.value = false
+				return
+			}
+		} else {
+			appointmentNotes = [appointmentNotes, pendingInfo.value.join('\n')].filter(Boolean).join('\n\n')
+		}
+	}
 	const saved = await store.saveAppointment({
 		startsAt: toTimestamp(startsAt.value),
 		duration: duration.value.id,
 		practitionerId: practitioner.value?.id ?? null,
 		placeId: place.value?.id ?? null,
 		reason: reason.value.trim() || null,
-		notes: notes.value.trim() || null,
+		notes: appointmentNotes || null,
 		price: parsePrice(price.value),
+		manageUrl: manageUrl.value,
 		labelIds,
 		...(props.appointment ? {} : { calendarUid: calendarUid.value }),
 	}, props.appointment?.id)
@@ -322,6 +414,29 @@ async function submit() {
 		align-items: center;
 		gap: 4px 8px;
 		margin-top: -8px;
+		color: var(--color-text-maxcontrast);
+	}
+
+	&__actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 8px;
+	}
+
+	&__info {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	&__info-text {
+		padding-inline-start: 8px;
+		border-inline-start: 2px solid var(--color-border-maxcontrast);
+		white-space: pre-line;
+	}
+
+	&__hint-text {
 		color: var(--color-text-maxcontrast);
 	}
 

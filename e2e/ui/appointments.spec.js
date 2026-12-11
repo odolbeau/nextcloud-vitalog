@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { client, inDays, nowSeconds, VITALOG_CALENDAR } from '../helpers.js'
 import { choose, dialog, fill, fillDateTime, items, nav, openApp, period, selected, setLanguage, typeSpecialty } from './pages.js'
 
@@ -332,7 +333,9 @@ test('an appointment can be filled from an .ics file, with its practitioner reco
 	await expect(selected(page, 'Practitioner')).toContainText('Dr Claire Moreau-Durand')
 	// le titre Doctolib ne fait que nommer la praticienne : le motif est celui du dernier rendez-vous avec elle
 	await expect(form.getByLabel('Reason')).toHaveValue('Fond d’œil')
-	await expect(form.getByLabel('Notes')).toHaveValue(/Fond de cour/)
+	// les informations pratiques n'encombrent pas les notes : elles iront dans celles du lieu
+	await expect(form.getByRole('textbox', { name: 'Notes' })).toHaveValue('')
+	await expect(form.getByText('Sans ascenseur')).toBeVisible()
 
 	// l'adresse du fichier, sans lieu connu, peut devenir un lieu
 	await expect(form.getByText('Address in the file: 12 Rue des Lilas, 75011 Paris')).toBeVisible()
@@ -344,7 +347,9 @@ test('an appointment can be filled from an .ics file, with its practitioner reco
 	const saved = (await admin.list('appointments')).find((a) => a.reason === 'Fond d’œil' && a.startsAt > nowSeconds())
 	const [place] = await admin.list('places')
 	expect(saved).toMatchObject({ startsAt: Date.UTC(2030, 11, 9, 12, 45) / 1000, duration: 60, practitionerId: practitioner.id, placeId: place.id })
-	expect(place).toMatchObject({ name: '12 Rue des Lilas', address: '12 Rue des Lilas, 75011 Paris' })
+	expect(place).toMatchObject({ name: '12 Rue des Lilas', address: '12 Rue des Lilas, 75011 Paris', notes: 'Au Rez-de-chaussée\nSans ascenseur\nFond de cour.' })
+	expect(saved).toMatchObject({ notes: null, manageUrl: 'https://www.doctolib.fr/guest_access/example' })
+	await expect(page.getByRole('link', { name: 'Cancel or reschedule' })).toHaveAttribute('href', 'https://www.doctolib.fr/guest_access/example')
 
 	// le même fichier une seconde fois : le rendez-vous existe déjà
 	await page.getByRole('button', { name: 'New appointment' }).first().click()
@@ -354,6 +359,74 @@ test('an appointment can be filled from an .ics file, with its practitioner reco
 	await expect(dialog(page)).toHaveCount(0)
 	await expect(page.getByRole('article').getByRole('heading', { name: 'Fond d’œil' })).toBeVisible()
 	expect(await admin.list('appointments')).toHaveLength(2)
+})
+
+const doctolib = () => readFileSync(new URL('../fixtures/doctolib.ics', import.meta.url), 'utf8')
+
+/** Dépose un fichier .ics sur la page, comme depuis le gestionnaire de fichiers. */
+async function dropFile(page, name, content) {
+	await page.evaluate(({ name, content }) => {
+		const transfer = new DataTransfer()
+		transfer.items.add(new File([content], name, { type: name.endsWith('.ics') ? 'text/calendar' : 'image/png' }))
+		for (const type of ['dragenter', 'drop']) {
+			window.dispatchEvent(new DragEvent(type, { dataTransfer: transfer, bubbles: true, cancelable: true }))
+		}
+	}, { name, content })
+}
+
+test('an .ics file dropped on the page opens the new appointment form, filled', async ({ page }) => {
+	const place = await admin.create('places', { name: 'Cabinet Lilas', address: '12 Rue des Lilas, 75011 Paris', notes: 'Sans ascenseur' })
+	await openApp(page)
+
+	await dropFile(page, 'rdv.ics', doctolib())
+	const form = dialog(page)
+	await expect(form.getByText('Filled from rdv.ics')).toBeVisible()
+	await expect(selected(page, 'Place')).toContainText('Cabinet Lilas')
+	// seules les informations que le lieu ne connaît pas encore sont proposées
+	await expect(form.getByText('Au Rez-de-chaussée')).toBeVisible()
+	await expect(form.getByText('Sans ascenseur')).toHaveCount(0)
+	await form.getByRole('button', { name: 'Save' }).click()
+	await expect(dialog(page)).toHaveCount(0)
+
+	expect(await admin.list('places')).toMatchObject([{ id: place.id, notes: 'Sans ascenseur\nAu Rez-de-chaussée\nFond de cour.' }])
+	expect(await admin.list('appointments')).toMatchObject([{ placeId: place.id, notes: null, manageUrl: 'https://www.doctolib.fr/guest_access/example' }])
+})
+
+test('a file that is not an .ics is refused when dropped', async ({ page }) => {
+	await openApp(page)
+	await dropFile(page, 'photo.png', 'x')
+	await expect(page.getByRole('alert').filter({ hasText: 'Drop an .ics file to create an appointment.' })).toHaveCount(1)
+	await expect(dialog(page)).toHaveCount(0)
+})
+
+test('practical information without a place goes to the notes, unless it is saved in the place', async ({ page }) => {
+	await openApp(page)
+	await dropFile(page, 'rdv.ics', doctolib())
+	const form = dialog(page)
+	await expect(form.getByText('It will be added to the notes of the appointment.')).toBeVisible()
+	await form.getByRole('button', { name: 'Save' }).click()
+	await expect(dialog(page)).toHaveCount(0)
+	expect(await admin.list('appointments')).toMatchObject([{ notes: 'Au Rez-de-chaussée\nSans ascenseur\nFond de cour.' }])
+})
+
+test('the same event with a new date offers to move the appointment', async ({ page }) => {
+	await openApp(page)
+	await dropFile(page, 'rdv.ics', doctolib())
+	await dialog(page).getByRole('button', { name: 'Save' }).click()
+	await expect(dialog(page)).toHaveCount(0)
+	const [created] = await admin.list('appointments')
+
+	// Doctolib garde l'UID quand le rendez-vous est déplacé : un jour plus tard, une heure plus tôt
+	const moved = doctolib().replace('20301209T134500', '20301210T124500').replace('20301209T144500', '20301210T134500')
+	await dropFile(page, 'deplace.ics', moved)
+	const form = dialog(page)
+	await expect(form.getByText('The file gives a new date.')).toBeVisible()
+	await form.getByRole('button', { name: /^Move it to/ }).click()
+	await expect(dialog(page)).toHaveCount(0)
+
+	const appointments = await admin.list('appointments')
+	expect(appointments).toHaveLength(1)
+	expect(appointments[0]).toMatchObject({ id: created.id, startsAt: Date.UTC(2030, 11, 10, 11, 45) / 1000, duration: 60, manageUrl: 'https://www.doctolib.fr/guest_access/example' })
 })
 
 test('deleting asks for confirmation', async ({ page }) => {
