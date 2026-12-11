@@ -404,6 +404,8 @@ test('practical information without a place goes to the notes, unless it is save
 	await dropFile(page, 'rdv.ics', doctolib())
 	const form = dialog(page)
 	await expect(form.getByText('It will be added to the notes of the appointment.')).toBeVisible()
+	// sans lieu, la case n'est pas cochée
+	await expect(form.getByRole('checkbox', { name: /practical information/ })).not.toBeChecked()
 	await form.getByRole('button', { name: 'Save' }).click()
 	await expect(dialog(page)).toHaveCount(0)
 	expect(await admin.list('appointments')).toMatchObject([{ notes: 'Au Rez-de-chaussée\nSans ascenseur\nFond de cour.' }])
@@ -421,6 +423,9 @@ test('the same event with a new date offers to move the appointment', async ({ p
 	await dropFile(page, 'deplace.ics', moved)
 	const form = dialog(page)
 	await expect(form.getByText('The file gives a new date.')).toBeVisible()
+	// rien d'autre à remplir : on ne peut pas créer un rendez-vous en double par erreur
+	await expect(form.getByLabel('Duration')).toHaveCount(0)
+	await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled()
 	await form.getByRole('button', { name: /^Move it to/ }).click()
 	await expect(dialog(page)).toHaveCount(0)
 
