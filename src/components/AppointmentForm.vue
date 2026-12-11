@@ -45,110 +45,112 @@
 				</NcNoteCard>
 			</template>
 
-			<div class="form__field">
-				<span class="form__label">{{ t('vitalog', 'Date and time') }}</span>
-				<NcDateTimePicker
-					v-model="startsAt"
-					type="datetime"
-					:ariaLabel="t('vitalog', 'Date and time')"
-					:clearable="false"
-					appendToBody />
-			</div>
-
-			<NcSelect
-				v-model="duration"
-				:filterBy="filterByText"
-				inputId="vitalog-duration"
-				:inputLabel="t('vitalog', 'Duration')"
-				:options="durations"
-				:clearable="false"
-				label="label" />
-
-			<div class="form__row">
-				<NcSelect
-					v-model="practitioner"
-					:filterBy="filterByText"
-					class="form__grow"
-					inputId="vitalog-practitioner"
-					:inputLabel="t('vitalog', 'Practitioner')"
-					:options="practitionerOptions"
-					:placeholder="t('vitalog', 'None')"
-					label="label" />
-				<NcButton
-					:aria-label="t('vitalog', 'New practitioner')"
-					:title="t('vitalog', 'New practitioner')"
-					@click="creating = 'practitioner'">
-					<template #icon>
-						<Plus :size="20" />
-					</template>
-				</NcButton>
-			</div>
-
-			<div class="form__row">
-				<NcSelect
-					:modelValue="place"
-					:filterBy="filterByText"
-					class="form__grow"
-					inputId="vitalog-place"
-					:inputLabel="t('vitalog', 'Place')"
-					:options="placeOptions"
-					:placeholder="t('vitalog', 'None')"
-					label="label"
-					@update:modelValue="pickPlace" />
-				<NcButton
-					:aria-label="t('vitalog', 'New place')"
-					:title="t('vitalog', 'New place')"
-					@click="creating = 'place'">
-					<template #icon>
-						<Plus :size="20" />
-					</template>
-				</NcButton>
-			</div>
-
-			<div v-if="location && place === null" class="form__hint">
-				<span>{{ t('vitalog', 'Address in the file: {address}', { address: location }) }}</span>
-				<NcButton variant="tertiary" @click="createPlaceFromLocation">
-					{{ t('vitalog', 'Create this place') }}
-				</NcButton>
-			</div>
-
-			<div v-if="pendingInfo.length > 0" class="form__info">
-				<NcCheckboxRadioSwitch v-model="infoToPlace" :disabled="place === null">
-					{{ t('vitalog', 'Save the practical information in the place\'s notes') }}
-				</NcCheckboxRadioSwitch>
-				<div class="form__info-text">
-					{{ pendingInfo.join('\n') }}
+			<template v-if="!existing">
+				<div class="form__field">
+					<span class="form__label">{{ t('vitalog', 'Date and time') }}</span>
+					<NcDateTimePicker
+						v-model="startsAt"
+						type="datetime"
+						:ariaLabel="t('vitalog', 'Date and time')"
+						:clearable="false"
+						appendToBody />
 				</div>
-				<span v-if="place === null || !infoToPlace" class="form__hint-text">
-					{{ t('vitalog', 'It will be added to the notes of the appointment.') }}
-				</span>
-			</div>
 
-			<NcSelect
-				v-model="labels"
-				:filterBy="filterByText"
-				inputId="vitalog-labels"
-				:inputLabel="t('vitalog', 'Labels')"
-				:options="labelOptions"
-				:placeholder="t('vitalog', 'Pick or type to create…')"
-				:createOption="(name) => toOption(null, name.trim())"
-				label="label"
-				multiple
-				taggable
-				keepOpen />
+				<NcSelect
+					v-model="duration"
+					:filterBy="filterByText"
+					inputId="vitalog-duration"
+					:inputLabel="t('vitalog', 'Duration')"
+					:options="durations"
+					:clearable="false"
+					label="label" />
 
-			<NcTextField
-				v-model="reason"
-				:maxlength="255"
-				:label="t('vitalog', 'Reason')"
-				:placeholder="t('vitalog', 'Check-up, follow-up, …')" />
-			<NcTextField
-				v-model="price"
-				inputmode="decimal"
-				:label="t('vitalog', 'Price')"
-				:error="priceInvalid"
-				:helperText="priceInvalid ? t('vitalog', 'Enter an amount such as 25 or 25.50.') : ''" />
-			<NcTextArea v-model="notes" :label="t('vitalog', 'Notes')" rows="4" />
+				<div class="form__row">
+					<NcSelect
+						v-model="practitioner"
+						:filterBy="filterByText"
+						class="form__grow"
+						inputId="vitalog-practitioner"
+						:inputLabel="t('vitalog', 'Practitioner')"
+						:options="practitionerOptions"
+						:placeholder="t('vitalog', 'None')"
+						label="label" />
+					<NcButton
+						:aria-label="t('vitalog', 'New practitioner')"
+						:title="t('vitalog', 'New practitioner')"
+						@click="creating = 'practitioner'">
+						<template #icon>
+							<Plus :size="20" />
+						</template>
+					</NcButton>
+				</div>
+
+				<div class="form__row">
+					<NcSelect
+						:modelValue="place"
+						:filterBy="filterByText"
+						class="form__grow"
+						inputId="vitalog-place"
+						:inputLabel="t('vitalog', 'Place')"
+						:options="placeOptions"
+						:placeholder="t('vitalog', 'None')"
+						label="label"
+						@update:modelValue="pickPlace" />
+					<NcButton
+						:aria-label="t('vitalog', 'New place')"
+						:title="t('vitalog', 'New place')"
+						@click="creating = 'place'">
+						<template #icon>
+							<Plus :size="20" />
+						</template>
+					</NcButton>
+				</div>
+
+				<div v-if="location && place === null" class="form__hint">
+					<span>{{ t('vitalog', 'Address in the file: {address}', { address: location }) }}</span>
+					<NcButton variant="tertiary" @click="createPlaceFromLocation">
+						{{ t('vitalog', 'Create this place') }}
+					</NcButton>
+				</div>
+
+				<div v-if="pendingInfo.length > 0" class="form__info">
+					<NcCheckboxRadioSwitch :modelValue="infoToPlace && place !== null" :disabled="place === null" @update:modelValue="infoToPlace = $event">
+						{{ t('vitalog', 'Save the practical information in the place\'s notes') }}
+					</NcCheckboxRadioSwitch>
+					<div class="form__info-text">
+						{{ pendingInfo.join('\n') }}
+					</div>
+					<span v-if="place === null || !infoToPlace" class="form__hint-text">
+						{{ t('vitalog', 'It will be added to the notes of the appointment.') }}
+					</span>
+				</div>
+
+				<NcSelect
+					v-model="labels"
+					:filterBy="filterByText"
+					inputId="vitalog-labels"
+					:inputLabel="t('vitalog', 'Labels')"
+					:options="labelOptions"
+					:placeholder="t('vitalog', 'Pick or type to create…')"
+					:createOption="(name) => toOption(null, name.trim())"
+					label="label"
+					multiple
+					taggable
+					keepOpen />
+
+				<NcTextField
+					v-model="reason"
+					:maxlength="255"
+					:label="t('vitalog', 'Reason')"
+					:placeholder="t('vitalog', 'Check-up, follow-up, …')" />
+				<NcTextField
+					v-model="price"
+					inputmode="decimal"
+					:label="t('vitalog', 'Price')"
+					:error="priceInvalid"
+					:helperText="priceInvalid ? t('vitalog', 'Enter an amount such as 25 or 25.50.') : ''" />
+				<NcTextArea v-model="notes" :label="t('vitalog', 'Notes')" rows="4" />
+			</template>
 		</div>
 
 		<PractitionerForm
@@ -166,7 +168,7 @@
 			<NcButton
 				type="submit"
 				variant="primary"
-				:disabled="saving || !valid">
+				:disabled="saving || !valid || existing !== null">
 				{{ t('vitalog', 'Save') }}
 			</NcButton>
 		</template>
